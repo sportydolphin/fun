@@ -51,3 +51,39 @@ export function pitchTableRows(pitches: readonly ExplorerPitch[], view: PitchVie
     return sort.asc ? x - y : y - x
   })
 }
+
+/** One plate appearance's tracked pitches, in the order thrown. */
+export interface AtBat { key: string; pitches: ExplorerPitch[]; result: string | null }
+
+/**
+ * The pitches by plate appearance, for reading in order: the at-bats newest first (or oldest, `asc`),
+ * the pitches inside each always first to last, since an at-bat read backwards tells no story.
+ * A pitch the linker could not place joins the at-bat around it while the same two players are
+ * still facing each other.
+ */
+export function atBatsOf(pitches: readonly ExplorerPitch[], asc: boolean): AtBat[] {
+  const groups: ExplorerPitch[][] = []
+  let play: number | null = null
+  for (const p of chronological(pitches)) {
+    const group = groups[groups.length - 1]
+    const last = group?.[group.length - 1]
+    const same = last && !last.final && last.game_id === p.game_id && last.batterId === p.batterId && last.pitcherId === p.pitcherId
+      && (play == null || p.playSequence == null || play === p.playSequence)
+    if (same) { group.push(p); play ??= p.playSequence }
+    else { groups.push([p]); play = p.playSequence }
+  }
+  const out = groups.map(g => ({ key: g[0].id, pitches: g, result: plateResult(g[g.length - 1]) }))
+  return asc ? out : out.reverse()
+}
+
+/** The first at-bats to show before "Show more": whole ones, about `rows` pitches of them. */
+export function openingAtBats(atBats: readonly AtBat[], rows: number): AtBat[] {
+  let n = 0
+  const out: AtBat[] = []
+  for (const a of atBats) {
+    if (out.length > 0 && n + a.pitches.length > rows + 2) break
+    out.push(a); n += a.pitches.length
+    if (n >= rows) break
+  }
+  return out
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pitchResult, pitchTableRows, pitchTypesOf } from '../derive/pitchTable'
+import { atBatsOf, openingAtBats, pitchResult, pitchTableRows, pitchTypesOf } from '../derive/pitchTable'
 import type { ExplorerPitch } from '../derive/pitchExplorer'
 
 const pitch = (id: string, over: Partial<ExplorerPitch> = {}): ExplorerPitch => ({
@@ -47,5 +47,27 @@ describe('pitchResult', () => {
     expect(pitchResult(pitch('1', { call: 'called', final: true, event: 'strikeout' }))).toBe('Strikeout')
     expect(pitchResult(pitch('1', { call: 'inplay', final: true, event: 'double' }))).toBe('Double')
     expect(pitchResult(pitch('1', { call: null }))).toBeNull()
+  })
+})
+
+describe('atBatsOf', () => {
+  const ab = (id: string, over: Partial<ExplorerPitch> = {}) => pitch(id, { batterId: 'x', pitcherId: 'p', type: 'Fastball', ...over })
+  const SEASON = [
+    ab('1'), ab('2', { playSequence: null, type: 'Curveball' }), ab('3', { final: true, event: 'strikeout' }),
+    ab('4', { playSequence: 2, batterId: 'y' }), ab('5', { playSequence: 2, batterId: 'y', final: true, event: 'walk' }),
+    ab('6', { playSequence: 3 }),
+  ]
+  it('groups each plate appearance in the order thrown, newest first, an unplaced pitch with the rest', () => {
+    expect(atBatsOf(SEASON, false).map(a => [ids(a.pitches), a.result])).toEqual([['6', null], ['45', 'Walk'], ['123', 'Strikeout']])
+    expect(atBatsOf(SEASON, true).map(a => ids(a.pitches))).toEqual(['123', '45', '6'])
+  })
+  it('starts a new at-bat when the same batter comes up again', () => {
+    expect(atBatsOf([ab('1', { playSequence: null }), ab('2', { playSequence: 4 }), ab('3', { playSequence: 9 })], true).map(a => ids(a.pitches))).toEqual(['12', '3'])
+  })
+  it('opens on whole at-bats', () => {
+    const atBats = atBatsOf(SEASON, false)
+    expect(openingAtBats(atBats, 1).map(a => ids(a.pitches))).toEqual(['6'])
+    expect(openingAtBats(atBats, 2).map(a => ids(a.pitches))).toEqual(['6', '45'])
+    expect(openingAtBats(atBats.slice(2), 0).map(a => ids(a.pitches))).toEqual(['123'])
   })
 })
