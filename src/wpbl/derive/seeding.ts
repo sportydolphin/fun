@@ -1,5 +1,6 @@
 import type { WpblGame, WpblStandingRow, WpblTeam } from '../types'
-import { countsInStandings } from '../season'
+import { countsInStandings, standingsFinals } from '../season'
+import { breakTie } from './tiebreak'
 
 // The seeding race: what the remaining regular-season games actually decide.
 //
@@ -25,6 +26,9 @@ export interface WpblSeedRow {
   remaining: number
   /** Wins if it takes every one of them. The ceiling every magic number is measured against. */
   maxWins: number
+  /** Games it will have played by the end, whatever happens in them. Equal across the league unless a
+   *  game is never made up. */
+  total: number
   /** Games ahead of the seed directly below, in the usual half-game units. null for the
    *  bottom seed, which has nobody below it. */
   aheadOfNext: number | null
@@ -67,8 +71,13 @@ function isPlayed(g: WpblGame): boolean {
  * a series that has not been played yet. It therefore reads slightly pessimistic near the end,
  * which is the safe direction for a number a fan will quote at someone.
  */
-export function magicOver(a: { wins: number }, b: { maxWins: number }): number {
-  return Math.max(0, b.maxWins - a.wins + 1)
+export function magicOver(a: { wins: number; total?: number }, b: { maxWins: number; total?: number }): number {
+  // The table sorts on percentage, so a team with a game never made up is compared on its own number
+  // of games: 8 wins of 14 is ahead of 8 of 15. A step is then worth the smaller of the two.
+  const mine = a.total || 1, theirs = b.total || 1
+  if (!a.total || !b.total || mine === theirs) return Math.max(0, b.maxWins - a.wins + 1)
+  const gap = b.maxWins * mine - a.wins * theirs
+  return gap < 0 ? 0 : Math.floor(gap / Math.min(mine, theirs)) + 1
 }
 
 /**
@@ -94,6 +103,7 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
     seed: i + 1,
     remaining: left.get(r.team.id) ?? 0,
     maxWins: r.wins + (left.get(r.team.id) ?? 0),
+    total: r.wins + r.losses + (left.get(r.team.id) ?? 0),
   }))
 
   return base.map((me, i) => {
@@ -103,7 +113,7 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
     // per-rival magic numbers and read off the (N - k)th smallest: the cheapest set of rivals
     // that gets there. For the seed this team currently holds, k = seed, so it needs to hold off
     // (N - seed) teams, which for the bottom seed is none, hence null rather than a vacuous 0.
-    const perRival = others.map(o => magicOver(me.row, o)).sort((a, b) => a - b)
+    const perRival = others.map(o => magicOver({ wins: me.row.wins, total: me.total }, o)).sort((a, b) => a - b)
     const magicFor = (k: number) => {
       const needed = base.length - k
       return needed <= 0 ? null : perRival[needed - 1] ?? null
@@ -112,9 +122,11 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
 
     // Ceiling and floor, on the same "outright, no tiebreak" footing as the magic number. Best
     // case: this team wins out, everyone else loses out, and a rival can still finish ahead if its
-    // CURRENT wins already match that ceiling. Worst case is the mirror image.
-    const bestPossible = 1 + others.filter(o => o.row.wins >= me.maxWins).length
-    const worstPossible = 1 + others.filter(o => o.maxWins >= me.row.wins).length
+    // CURRENT wins already match that ceiling. Worst case is the mirror image. Percentages, as the
+    // table sorts, cross-multiplied; a team with no games at all is level with a winless one.
+    const reaches = (won: number, of: number, mark: number, markOf: number) => won * (markOf || 1) >= mark * (of || 1)
+    const bestPossible = 1 + others.filter(o => reaches(o.row.wins, o.total, me.maxWins, me.total)).length
+    const worstPossible = 1 + others.filter(o => reaches(o.maxWins, o.total, me.row.wins, me.total)).length
 
     // The climb is priced with the same function as the defense, deliberately: two formulas for
     // "what does this team still need" would eventually disagree in front of a reader, and the
@@ -135,6 +147,7 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
       losses: me.row.losses,
       remaining: me.remaining,
       maxWins: me.maxWins,
+      total: me.total,
       aheadOfNext: next ? gb(me, next) : null,
       behindPrev: prev ? gb(prev, me) : null,
       magic,
@@ -144,34 +157,6 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
       opponent: base.find(o => o.seed === oppSeed)?.row.team ?? null,
     }
   })
-}
-
-/**
- * The head-to-head record between two teams this regular season, and whether they still meet.
- *
- * `remaining` is the whole point of returning it. `computeStandings` breaks a tie on head to
- * head, so a team that leads the series is ahead on a tie TODAY, but a series with a game left
- * in it can still flip and the lead is not yet a fact. Only a completed series decides anything.
- *
- * Filtered exactly as `computeStandings` filters (decisive regular-season finals), because a
- * tiebreak computed on a different set of games than the standings apply it to would be a
- * second opinion nobody asked for.
- */
-export function headToHead(games: WpblGame[], a: string, b: string): {
-  aWins: number; bWins: number; remaining: number
-} {
-  let aWins = 0, bWins = 0, remaining = 0
-  for (const g of games) {
-    if (!countsInStandings(g)) continue
-    const between = (g.home_team_id === a && g.away_team_id === b)
-      || (g.home_team_id === b && g.away_team_id === a)
-    if (!between) continue
-    if (!isPlayed(g)) { remaining++; continue }
-    if (g.home_score === g.away_score) continue
-    const winner = g.home_score! > g.away_score! ? g.home_team_id : g.away_team_id
-    if (winner === a) aWins++; else bWins++
-  }
-  return { aWins, bWins, remaining }
 }
 
 /**
@@ -188,18 +173,16 @@ export function headToHead(games: WpblGame[], a: string, b: string): {
  *   1. The rival's ceiling is below my floor. They cannot catch me on wins at all.
  *   2. The rival can still finish strictly ahead on wins. Nothing is decided; the tiebreak is
  *      irrelevant because it may never be reached.
- *   3. The rival can at best draw level. Then and only then the tiebreak decides it, and only
- *      if their series is FINISHED, since a series with a game left can still change hands.
+ *   3. The rival can at best draw level. Then and only then the tiebreak decides it. Level takes me
+ *      losing every game I have left and the rival winning all of theirs, so those results are known,
+ *      their own series included; what is not is who ELSE ends level, which can turn the order round
+ *      (derive/tiebreak.ts), so every way the other teams' games can go has to agree.
  */
 export function finishesAhead(
-  me: WpblSeedRow, rival: WpblSeedRow, games: WpblGame[],
+  me: WpblSeedRow, rival: WpblSeedRow, games: WpblGame[], seeds: WpblSeedRow[],
 ): boolean {
-  // Nothing left for either of them, so there is nothing to reason about: `computeStandings`
-  // has already sorted them on percentage, then head to head, then run differential, and
-  // `seed` IS that order. This has to come first because the win comparisons below cannot see
-  // it: two teams can finish level on WINS and not be level at all (1-3 against 1-6 is two
-  // different seasons), and the wins-only rule reads that as an unresolved tie forever.
-  if (me.remaining === 0 && rival.remaining === 0) return me.seed < rival.seed
+  // Nothing left for anyone: `seed` IS the order, every tiebreak applied.
+  if (seeds.every(s => s.remaining === 0)) return me.seed < rival.seed
 
   // COMPARED AS PERCENTAGES, NOT AS WINS, because that is what `computeStandings` sorts on and
   // a claim here that disagrees with the table beside it is worse than no claim. The two only
@@ -219,9 +202,70 @@ export function finishesAhead(
   if (rivalFloor > myCeiling) return false
   // Could the rival still pass me outright? Then this is genuinely open.
   if (rivalCeiling > myFloor) return false
-  // Level at best. The tiebreak decides, if it is already decided.
-  const h = headToHead(games, me.team.id, rival.team.id)
-  return h.remaining === 0 && h.aWins > h.bWins
+  return winsEveryTie(me, rival, games, seeds)
+}
+
+/** How many ways the other teams' games are worth walking. A four-team league never comes near it; past
+ *  it the tie is called open, which claims less than is true and never more. */
+const MAX_FINISHES = 5000
+
+/** Whether `me` comes out ahead of `rival` in every way the season can end with the two level. */
+function winsEveryTie(me: WpblSeedRow, rival: WpblSeedRow, games: WpblGame[], seeds: WpblSeedRow[]): boolean {
+  const beat = new Map<string, number>(), diff = new Map<string, number>(), wins = new Map(seeds.map(s => [s.team.id, s.wins]))
+  const add = (w: string, l: string, n: number) => beat.set(`${w}|${l}`, (beat.get(`${w}|${l}`) ?? 0) + n)
+  for (const g of standingsFinals(games)) {
+    const by = g.home_score! - g.away_score!, [w, l] = by > 0 ? [g.home_team_id, g.away_team_id] : [g.away_team_id, g.home_team_id]
+    add(w, l, 1)
+    diff.set(w, (diff.get(w) ?? 0) + Math.abs(by)); diff.set(l, (diff.get(l) ?? 0) - Math.abs(by))
+  }
+  // The games left: mine lost, the rival's won, and the rest counted by the two teams in them.
+  const open = new Map<string, { a: string; b: string; n: number }>()
+  for (const g of games) {
+    if (isPlayed(g) || !countsInStandings(g) || !wins.has(g.home_team_id) || !wins.has(g.away_team_id)) continue
+    const [a, b] = [g.home_team_id, g.away_team_id].sort()
+    const w = [a, b].includes(rival.team.id) ? rival.team.id : a === me.team.id ? b : b === me.team.id ? a : null
+    if (w) { add(w, w === a ? b : a, 1); wins.set(w, wins.get(w)! + 1); continue }
+    const pair = open.get(`${a}|${b}`) ?? { a, b, n: 0 }
+    pair.n++
+    open.set(`${a}|${b}`, pair)
+  }
+  const pairs = [...open.values()]
+  if (pairs.reduce((n, p) => n * (p.n + 1), 1) > MAX_FINISHES) return false
+
+  const holds = (): boolean => {
+    const level = seeds.filter(s => wins.get(s.team.id)! * me.total === wins.get(me.team.id)! * s.total)
+    // Run differential is a fact only for a team that has finished. Anyone else's can end up anywhere,
+    // so each of them is tried above, below and between the rest; an exact draw is tried both ways.
+    return placings(level.map(s => s.team.id), id => level.find(s => s.team.id === id)!.remaining ? null : diff.get(id) ?? 0)
+      .every(placed => {
+        const order = breakTie(placed, (w, l) => beat.get(`${w}|${l}`) ?? 0, id => -placed.indexOf(id))
+        return order.indexOf(me.team.id) < order.indexOf(rival.team.id)
+      })
+  }
+  const walk = (i: number): boolean => {
+    if (i === pairs.length) return holds()
+    const { a, b, n } = pairs[i]
+    for (let k = 0; k <= n; k++) {
+      add(a, b, k); add(b, a, n - k)
+      wins.set(a, wins.get(a)! + k); wins.set(b, wins.get(b)! + n - k)
+      const ok = walk(i + 1)
+      add(a, b, -k); add(b, a, k - n)
+      wins.set(a, wins.get(a)! - k); wins.set(b, wins.get(b)! - n + k)
+      if (!ok) return false
+    }
+    return true
+  }
+  return walk(0)
+}
+
+/** Every order of run differential these teams could have, best first, `known` being null where open. */
+function placings(ids: string[], known: (id: string) => number | null): string[][] {
+  if (ids.length < 2) return [ids]
+  return ids.flatMap(first => {
+    const d = known(first), rest = ids.filter(id => id !== first)
+    if (d != null && rest.some(id => (known(id) ?? d) > d)) return []
+    return placings(rest, known).map(o => [first, ...o])
+  })
 }
 
 /**
@@ -241,15 +285,15 @@ export function bestReachableSeed(seeds: WpblSeedRow[], games: WpblGame[], teamI
   // and it differs from it exactly where a tiebreak is the only route left: on Sep 3, 2026
   // Boston's `bestPossible` said 4th, and Boston could still draw level with New York at 6-9
   // and take third on a series they hold 3-2 with none left.
-  return 1 + seeds.filter(r => r.team.id !== teamId && finishesAhead(r, me, games)).length
+  return 1 + seeds.filter(r => r.team.id !== teamId && finishesAhead(r, me, games, seeds)).length
 }
 
 export function clinchedSeeds(seeds: WpblSeedRow[], games: WpblGame[]): Map<string, number> {
   const out = new Map<string, number>()
   for (const me of seeds) {
     const rivals = seeds.filter(r => r.team.id !== me.team.id)
-    const above = rivals.filter(r => finishesAhead(r, me, games))
-    const below = rivals.filter(r => finishesAhead(me, r, games))
+    const above = rivals.filter(r => finishesAhead(r, me, games, seeds))
+    const below = rivals.filter(r => finishesAhead(me, r, games, seeds))
     if (above.length + below.length === rivals.length) out.set(me.team.id, above.length + 1)
   }
   return out

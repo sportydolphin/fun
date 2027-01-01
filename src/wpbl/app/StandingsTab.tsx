@@ -167,7 +167,7 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
       {/* Only when two teams on screen share a record, which is the one time the order needs
           explaining. The order is computeStandings' (api/games.ts). */}
       {tied && <Box component="span" sx={{ display: 'inline-flex', verticalAlign: 'middle', ml: 0.5, fontWeight: 400 }}>
-        <InfoDot label="Tiebreakers" text="Tiebreakers: head-to-head record, then run differential." />
+        <InfoDot label="Tiebreakers" text="Tiebreakers: head-to-head record (three or more teams: combined record against each other), then run differential." />
       </Box>}
     </Typography>
     {/* `position: relative` is load-bearing twice over: it is what the divider overlay is

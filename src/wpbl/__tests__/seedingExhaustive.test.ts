@@ -21,15 +21,17 @@ const game = (home: string, away: string, hs: number | null, as: number | null):
   created_at: '', updated_at: '', game_type: 'regular', counts_in_standings: true,
 })
 
-// The league's shape: every team plays every round, so every team plays the same number of games.
+// Every team plays every round, as the league does, less up to two games never made up: a team short a
+// game is ranked on percentage, where counting wins goes wrong.
 const ROUNDS = [[['SF', 'LA'], ['NY', 'BOS']], [['SF', 'NY'], ['LA', 'BOS']], [['SF', 'BOS'], ['LA', 'NY']]] as const
 const season = fc.record({
   rounds: fc.array(fc.nat(2), { minLength: 2, maxLength: 8 }),
   results: fc.array(fc.tuple(fc.boolean(), fc.constantFrom(1, 6)), { minLength: 16, maxLength: 16 }),
   /** Games still to play, off the end of the schedule. */
   toPlay: fc.integer({ min: 0, max: 4 }),
-}).map(({ rounds, results, toPlay }) => {
-  const all = rounds.flatMap(r => ROUNDS[r] as readonly (readonly [string, string])[])
+  canceled: fc.array(fc.nat(15), { maxLength: 2 }),
+}).map(({ rounds, results, toPlay, canceled }) => {
+  const all = rounds.flatMap(r => ROUNDS[r] as readonly (readonly [string, string])[]).filter((_, i) => !canceled.includes(i))
   const cut = Math.max(0, all.length - toPlay)
   return {
     done: all.slice(0, cut).map(([h, a], i) => { const [home, by] = results[i]; return game(h, a, home ? 2 + by : 2, home ? 2 : 2 + by) }),
@@ -47,20 +49,14 @@ function* finishes(done: WpblGame[], left: (readonly [string, string])[]): Gener
   }
 }
 
-// One fixed draw, so an unrelated pull request never fails on it. 6,000 more held (Jan 1, 2027).
+// One fixed draw, so an unrelated pull request never fails on it.
 const RUNS = { numRuns: 300, seed: 2026 }
 
 const race = (done: WpblGame[], left: (readonly [string, string])[]) => {
   const games = [...done, ...left.map(([h, a]) => game(h, a, null, null))]
   return { games, seeds: seedingRace(computeStandings(TEAMS, games), games) }
 }
-/** The final order, or null where three or more teams finish level. The standings break a tie two
- *  teams at a time, so three level can beat each other in a circle and have no one order to check a
- *  claim against: a hole in the standings themselves (Jan 1, 2027), not in the claims. */
-const order = (games: WpblGame[]) => {
-  const rows = computeStandings(TEAMS, games)
-  return rows.some(r => rows.filter(o => o.pct === r.pct).length > 2) ? null : rows.map(r => r.team.id)
-}
+const order = (games: WpblGame[]) => computeStandings(TEAMS, games).map(r => r.team.id)
 
 describe('the seeding claims, against every way the season can finish', () => {
   it('never puts a team outside the range of seeds it was given', () => {
@@ -68,7 +64,6 @@ describe('the seeding claims, against every way the season can finish', () => {
       const { seeds, games } = race(done, left)
       for (const end of finishes(done, left)) {
         const final = order(end)
-        if (!final) continue
         for (const s of seeds) {
           const at = final.indexOf(s.team.id) + 1
           expect(at).toBeLessThanOrEqual(s.worstPossible)
@@ -82,10 +77,9 @@ describe('the seeding claims, against every way the season can finish', () => {
     fc.assert(fc.property(season, ({ done, left }) => {
       const { seeds, games } = race(done, left)
       const sure: [WpblSeedRow, WpblSeedRow][] = []
-      for (const a of seeds) for (const b of seeds) if (a !== b && finishesAhead(a, b, games)) sure.push([a, b])
+      for (const a of seeds) for (const b of seeds) if (a !== b && finishesAhead(a, b, games, seeds)) sure.push([a, b])
       for (const end of finishes(done, left)) {
         const final = order(end)
-        if (!final) continue
         for (const [a, b] of sure) expect(final.indexOf(a.team.id)).toBeLessThan(final.indexOf(b.team.id))
       }
     }), RUNS)
@@ -97,7 +91,6 @@ describe('the seeding claims, against every way the season can finish', () => {
       const clinched = clinchedSeeds(seeds, games), set = bracketIsSet(seeds)
       for (const end of finishes(done, left)) {
         const final = order(end)
-        if (!final) continue
         for (const [id, seed] of clinched) expect(final.indexOf(id) + 1).toBe(seed)
         if (set) expect(final).toEqual(seeds.map(s => s.team.id))
       }

@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { countsInStandings, standingsFinals } from '../season'
 import { cleanSchedule } from '../gameOver'
+import { breakTie } from '../derive/tiebreak'
 import { readSeed, writeSeed } from '../seed'
 import type {
   WpblTeam, WpblGame, WpblStandingRow, WpblSiteGame, WpblGameDetails, WpblGameRevision,
@@ -318,13 +319,15 @@ export function computeStandings(teams: WpblTeam[], games: WpblGame[]): WpblStan
     }
   })
 
-  // Win% desc, then head-to-head between the two teams, then run differential.
-  const overCount = (a: string, b: string) => h2h.get(`${a}|${b}`) ?? 0
-  rows.sort((a, b) =>
-    b.pct !== a.pct ? b.pct - a.pct
-    : overCount(b.team.id, a.team.id) !== overCount(a.team.id, b.team.id)
-      ? overCount(b.team.id, a.team.id) - overCount(a.team.id, b.team.id)
-      : (b.runsFor - b.runsAgainst) - (a.runsFor - a.runsAgainst))
+  // Win% desc, and teams level on it by derive/tiebreak.ts.
+  rows.sort((a, b) => b.pct - a.pct)
+  for (let i = 0; i < rows.length;) {
+    const level = rows.filter(r => r.pct === rows[i].pct)
+    const order = breakTie(level.map(r => r.team.id), (w, l) => h2h.get(`${w}|${l}`) ?? 0,
+      id => { const r = acc.get(id)!; return r.runsFor - r.runsAgainst })
+    rows.splice(i, level.length, ...order.map(id => level.find(r => r.team.id === id)!))
+    i += level.length
+  }
 
   // Games back from the leader (first row after sorting).
   const leader = rows[0]
