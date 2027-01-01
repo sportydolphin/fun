@@ -86,6 +86,12 @@ Deno.serve(async (req) => {
     // The words go: a trigger clears a comment that loses its author (20261226120000). The empty row
     // stays where other people replied to it.
     admin.from('news_comments').update({ user_id: null }).eq('user_id', user.id),
+    // A writer's drafts and stories in review go. What they published stays: its author_id empties when
+    // the sign-in goes (20270101020000), and here the name on each saved version.
+    admin.from('news_posts').delete().eq('author_id', user.id).neq('status', 'published'),
+    admin.from('news_post_revisions').update({ saved_by: null }).eq('saved_by', user.id),
+    // The scouting log keeps that a page was read, and nothing that says by whom.
+    admin.from('scout_access_log').update({ user_id: null, email: null, ip: null, user_agent: null }).eq('user_id', user.id),
 
     // ANONYMIZED, NOT DELETED, and these two are the reason this list is not just the
     // cascade. `events.user_id` and `feedback.user_id` are plain uuid columns with NO foreign

@@ -222,12 +222,13 @@ export function DeleteAccount() {
         <>Your Streak Survivor picks and record, and your postseason pick'em answers.</>,
         <>Your push notification subscriptions, so the site stops sending to your devices.</>,
         <>Your comments on stories. Where someone replied to one, a line marked Deleted stays in its place, with no name or words.</>,
+        <>Stories you wrote that are not published, including ones in review.</>,
         <>Photos you submitted: ones still waiting for review are deleted, and published ones are taken off the site.</>,
       ]} />
 
       <H>What is kept, and why</H>
       <P>
-        Four things survive, and none is tied to your account afterwards:
+        Six things survive, and none is tied to your account afterwards:
       </P>
       <Bullets items={[
         <><b>Anonymous usage counts.</b> Records of which pages and features were used have the
@@ -243,6 +244,9 @@ export function DeleteAccount() {
           record of why those photos were shown. It holds the credit name, not your account.</>,
         <><b>Photo tags you suggested.</b> A tag says who is in a public photo, not anything about
           you, so it stays for the photo, with the account link removed.</>,
+        <><b>Stories you published.</b> They stay on the site without your name or account link.</>,
+        <><b>That a scouting page was opened.</b> The record keeps the page, the time and the country.
+          Your email, account link, IP address and browser are removed from it.</>,
       ]} />
       <P>
         Nothing is kept that identifies you, and nothing is ever sold or shared. See the{' '}

@@ -32,7 +32,8 @@ export interface NewsStory {
   /** Empty in the feed, which does not read bodies; the story and the desk read it. */
   body: string
   cover_url: string | null
-  author_id: string
+  /** Null once the writer has deleted their account; the story stays. */
+  author_id: string | null
   status: NewsStatus
   published_at: string | null
   updated_at: string
