@@ -5,7 +5,7 @@
 // uuids, keyed to the feed by api_id) and upserts games, box-score lines, fielding,
 // play-by-play, and TrackMan pitch tracking. It is idempotent: safe to run on a cron.
 //
-// Invoke (POST, JSON body, all fields optional):
+// Invoke (POST with the service-role key, JSON body, all fields optional):
 //   { "mode": "all" | "active", "gameId": "<api id>", "force": false }
 //   • mode "all":     (re)ingest every game's boxscore. Use for the initial backfill.
 //   • mode "active":  DEFAULT. Only fetch boxscores for games that aren't already
@@ -22,6 +22,7 @@
 // schedule.
 
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isServiceRole } from '../_shared/callerRole.ts'
 import { normName, editDistance, isDamaged, replacementMatch, tradeMatch, teamMoveWins, usableEvidence, contestedNames, anonymous } from './names.ts'
 import { announceFinal } from './announce-final.ts'
 import { crownPredictions, settlePredictions } from './settle-predictions.ts'
@@ -542,6 +543,9 @@ async function ingestBoxscore(
 // ─── handler ──────────────────────────────────────────────────────────────────
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  // Our own jobs only, and before anything is read, fetched or logged: a run spends the league
+  // feed's rate limit and writes the health log the pager reads (_shared/callerRole.ts).
+  if (!isServiceRole(req)) return json({ error: 'service_role key required' }, 401)
 
   const url = Deno.env.get('SUPABASE_URL')!
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!

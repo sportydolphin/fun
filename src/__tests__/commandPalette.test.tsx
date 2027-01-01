@@ -8,7 +8,7 @@
 // palette's own rows and events are pinned in commandPaletteEvents.test.tsx.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const track = vi.fn()
@@ -111,8 +111,10 @@ describe('opening the search box', () => {
     await ready()
     // The test environment's media queries all answer no, so this is the phone's folded icon; at
     // a desktop width the same click lands on the field. Either way it is a button, never an input.
-    const field = screen.queryByRole('button', { name: PALETTE_INPUT.name })
-    const icon = screen.queryByRole('button', { name: 'Search' })
+    // In the header only: the home page has a search button of the same name.
+    const header = within(document.querySelector('header')!)
+    const field = header.queryByRole('button', { name: PALETTE_INPUT.name })
+    const icon = header.queryByRole('button', { name: 'Search' })
     expect(field ?? icon).not.toBeNull()
     expect(document.querySelector('header input')).toBeNull()
 
