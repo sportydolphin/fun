@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.431.1',
+    date:    '2027-01-02',
+    changes: [
+      {
+        short: 'WPBL standings: ties between three or more teams',
+        full:  'Three or more teams level on winning percentage are ordered by their combined record against each other, then run differential. Two teams are still ordered by head-to-head record. Clinched seeds account for both, and for teams that play different numbers of games.',
+      },
+    ],
+  },
+  {
     version: '1.431.0',
     date:    '2026-12-30',
     changes: [

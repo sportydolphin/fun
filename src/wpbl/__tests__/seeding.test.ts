@@ -255,7 +255,7 @@ describe('seedingRace', () => {
 // keeping a game off this line rather than putting one on it.
 describe('swingGames', () => {
   const SPEC: Spec[] = [
-    { id: 'SF', w: 8, l: 4, left: 0 },
+    { id: 'SF', w: 8, l: 5, left: 0 },
     { id: 'LA', w: 7, l: 6, left: 0 },
     { id: 'NY', w: 6, l: 7, left: 0 },
     { id: 'BOS', w: 4, l: 8, left: 0 },
@@ -408,6 +408,6 @@ describe('clinchedSeeds and the head-to-head tiebreak', () => {
     expect(seeds.map(s => s.team.id).indexOf('LA'))
       .toBeLessThan(seeds.map(s => s.team.id).indexOf('SF'))
     // And nothing here claims SF finish above LA, which a wins-only reading would have.
-    expect(finishesAhead(seeds.find(s => s.team.id === 'SF')!, seeds.find(s => s.team.id === 'LA')!, games)).toBe(false)
+    expect(finishesAhead(seeds.find(s => s.team.id === 'SF')!, seeds.find(s => s.team.id === 'LA')!, games, seeds)).toBe(false)
   })
 })
