@@ -37,6 +37,8 @@ Dec 16, 2026, after the Dec 15 audit
 - **Draft pool players can be tagged.** The 2027 pool's additions (`wpbl_draft_pool_additions`)
   were offered by the `@` picker and then refused on save. When one reaches the feed, whoever joins
   the two rows repoints `news_post_tags` as well.
+- **A mention follows its tag.** When a merge or the draft pool's join moves a tag to another player row,
+  a trigger rewrites the id in the story's text (20270101010000), or its next save is refused.
 - **Sources.** A story carries the links it rests on, optional, drawn as "Sources" under the body.
   A roster move's `source_url` is its source: the league's or a team's Instagram post when the move
   was announced there, nothing when it was not. A move's day links to it in the feed, and a story

@@ -32,7 +32,8 @@ export interface NewsStory {
   /** Empty in the feed, which does not read bodies; the story and the desk read it. */
   body: string
   cover_url: string | null
-  author_id: string
+  /** Null once the writer has deleted their account; the story stays. */
+  author_id: string | null
   status: NewsStatus
   published_at: string | null
   updated_at: string
@@ -149,9 +150,10 @@ export function fetchNewsTopics(): Promise<NewsTopic[]> {
     supabase.from('news_topics').select('slug,label,sort').order('sort').order('slug'), [] as NewsTopic[])
 }
 
+/** The writer's own byline. Null when there is none; throws when the read failed. */
 export async function fetchMyNewsAuthor(userId: string): Promise<NewsAuthor | null> {
-  const rows = await safe<NewsAuthor[]>('fetchMyNewsAuthor', () =>
-    supabase.from('news_authors').select('user_id,display_name,bio,photo_url').eq('user_id', userId).limit(1), [])
+  const rows = await strict<NewsAuthor[]>('fetchMyNewsAuthor', () =>
+    supabase.from('news_authors').select('user_id,display_name,bio,photo_url').eq('user_id', userId).limit(1))
   return rows[0] ?? null
 }
 

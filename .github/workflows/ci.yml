@@ -437,11 +437,12 @@ jobs:
   # found by the marker on its first line. Its own job so that only this one holds a token that can
   # write, and never the slices that run the pull request's code. Not required, and it never fails
   # the run: a fork's token cannot comment, and a missing artifact (the production build failed) is
-  # the step above's red to show, not this one's.
+  # the step above's red to show, not this one's. Only where the sweep ran: a pull request of search
+  # tests alone is `search` with no sweep, and this was red there for timings nobody took (Jan 1, 2027).
   search-speed-report:
     name: search speed report
     needs: [changes, layout-shard]
-    if: ${{ (success() || failure()) && github.event_name == 'pull_request' && needs.changes.outputs.search == 'true' }}
+    if: ${{ (success() || failure()) && github.event_name == 'pull_request' && needs.changes.outputs.sweep == 'true' && needs.changes.outputs.search == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
